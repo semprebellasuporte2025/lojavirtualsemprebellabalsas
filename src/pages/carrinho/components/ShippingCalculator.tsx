@@ -1,13 +1,6 @@
 
 import { useState } from 'react';
-
-interface ShippingOption {
-  codigo: string;
-  nome: string;
-  valor: number;
-  prazoEntrega: number;
-  descricao: string;
-}
+import { calculateShipping as calculateShippingService, type ShippingOption } from '../../../utils/shipping';
 
 interface ShippingCalculatorProps {
   onShippingCalculated: (cost: number, method: string, cep?: string) => void;
@@ -90,38 +83,22 @@ export default function ShippingCalculator({ onShippingCalculated, subtotal }: S
     setError('');
 
     try {
-      // URL da função Edge do Supabase
-      const supabaseUrl = import.meta.env.VITE_PUBLIC_SUPABASE_URL;
-      
-      const requestBody = {
+      const data = await calculateShippingService({
         cepDestino: cep.replace('-', ''),
-        peso: 0.3, // 500g
+        peso: 0.3,
         comprimento: 10,
         largura: 5,
         altura: 3,
-        valorTotal: Number(subtotal) // Garantir que é um número
-      };
-      
-      console.log('Enviando para calcular-frete:', requestBody);
-      
-      const response = await fetch(`${supabaseUrl}/functions/v1/calcular-frete`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${import.meta.env.VITE_PUBLIC_SUPABASE_ANON_KEY}`,
-        },
-        body: JSON.stringify(requestBody),
+        valorTotal: Number(subtotal),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Erro ao calcular frete');
-      }
-
       if (data.success && data.endereco && data.opcoesFrete) {
-        const addressString = `${data.endereco.logradouro}, ${data.endereco.bairro}, ${data.endereco.localidade} - ${data.endereco.uf}`;
-        setAddress(addressString);
+        const addressParts = [
+          data.endereco.logradouro,
+          data.endereco.bairro,
+          `${data.endereco.localidade} - ${data.endereco.uf}`,
+        ].filter(Boolean);
+        setAddress(addressParts.join(', '));
         setShippingOptions(data.opcoesFrete);
         setFreteGratis(data.freteGratis || false);
         

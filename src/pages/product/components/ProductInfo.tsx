@@ -4,6 +4,7 @@ import Button from '../../../components/base/Button';
 import { useToast } from '../../../hooks/useToast';
 import { supabase } from '../../../lib/supabase';
 import { AVAILABLE_COLORS } from '../../../constants/colors';
+import { calculateShipping as calculateShippingService } from '../../../utils/shipping';
 
 interface ProductInfoProps {
   produto: any;
@@ -448,35 +449,17 @@ export default function ProductInfo({ produto, onAddToCart }: ProductInfoProps) 
     setFreteResults([]);
 
     try {
-      const supabaseUrl = import.meta.env.VITE_PUBLIC_SUPABASE_URL;
-      const supabaseKey = import.meta.env.VITE_PUBLIC_SUPABASE_ANON_KEY;
-
-      const response = await fetch(`${supabaseUrl}/functions/v1/calcular-frete`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabaseKey}`,
-        },
-        body: JSON.stringify({
-          cepDestino: cepLimpo,
-          peso: 0.5, // Peso padrão de 500g para roupas
-          comprimento: 20,
-          altura: 5,
-          largura: 15,
-          valorTotal: product.price * quantity
-        })
+      const data = await calculateShippingService({
+        cepDestino: cepLimpo,
+        peso: 0.5, // Peso padrão de 500g para roupas
+        comprimento: 20,
+        altura: 5,
+        largura: 15,
+        valorTotal: product.price * quantity,
       });
 
-      const data = await response.json();
-
-      if (!response.ok || data.error) {
-        setFreteError(data.error || 'Erro ao calcular frete');
-        setCalculatingFrete(false);
-        return;
-      }
-
       if (data.success && data.opcoesFrete) {
-        const results = data.opcoesFrete.map((opcao: any) => ({
+        const results = data.opcoesFrete.map((opcao) => ({
           name: opcao.nome,
           price: opcao.valor,
           days: opcao.descricao,
@@ -490,14 +473,13 @@ export default function ProductInfo({ produto, onAddToCart }: ProductInfoProps) 
         
         setFreteResults(results);
 
-        // Mostrar mensagem de frete grátis se aplicável
         if (data.freteGratis) {
           setFreteError('');
         }
       }
     } catch (error) {
       console.error('Erro ao calcular frete:', error);
-      setFreteError('Erro ao calcular frete. Tente novamente.');
+      setFreteError(error instanceof Error ? error.message : 'Erro ao calcular frete. Tente novamente.');
     } finally {
       setCalculatingFrete(false);
     }
